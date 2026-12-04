@@ -155,6 +155,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-c
   <div class="r2"><div><label>วันที่</label><input id="bd" type="date"></div><div><label>เลขที่ใบกำกับภาษี</label><input id="bn"></div></div>
   <div class="r2"><div><label>ชื่อผู้ขาย</label><input id="bs"></div><div><label>เลขผู้เสียภาษีผู้ขาย</label><input id="bt" maxlength="13" inputmode="numeric"></div></div>
   <div class="r3"><div><label>สาขา (ว่าง = สนญ.)</label><input id="bb"></div><div><label>มูลค่าก่อน VAT</label><input id="bv" type="number" step="any"></div><div><label>VAT (แก้ได้)</label><input id="bx" type="number" step="any"></div></div>
+  <div class="r2"><div><label>ขอเครดิตในเดือนภาษี (ว่าง = เดือนเดียวกับวันที่ใบกำกับ)</label><input id="bk" type="month"></div></div>
   <div class="row"><button class="btn" id="bAdd">เพิ่มลงรายงานภาษีซื้อ</button></div>
  </div>
  <div class="bar noprint"><div><label>เดือนภาษี</label><input type="month" id="bm"></div><button class="btn" id="bCsv">ส่งออก Excel (CSV)</button><button class="btn o" onclick="window.print()">พิมพ์ / PDF</button></div>
@@ -257,7 +258,8 @@ $('clear').onclick=()=>{const v=$('vol').value,n=$('no').value;setInv({date:toda
 
 /* รายงาน (หน้าตาตามใบตัวอย่าง) */
 const monthOf=d=>(d||'').slice(0,7);
-const inM=(list,m)=>(m?list.filter(x=>monthOf(x.date)===m):list).slice().sort((a,b)=>a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no)));
+const taxM=x=>x.tm||monthOf(x.date);
+const inM=(list,m,f=x=>monthOf(x.date))=>(m?list.filter(x=>f(x)===m):list).slice().sort((a,b)=>a.date.localeCompare(b.date)||String(a.no).localeCompare(String(b.no)));
 function repHtml(title,m,list,rows,sumB,sumV,party){
  const s=D.seller,hq=!(s.branch&&s.branch.trim());
  const my=m?`เดือนภาษี ${MN[+m.slice(5)-1]} ปี ${+m.slice(0,4)+543}`:'เดือนภาษี ทั้งหมด';
@@ -272,13 +274,21 @@ function drawReports(){
  const sm=$('sm').value,sl=inM(D.sales,sm);
  $('sOut').innerHTML=repHtml('รายงานภาษีขาย',sm,sl,sl.map((x,i)=>`<tr><td class="m">${i+1}</td><td class="m">${th2(x.date)}</td><td class="m">${esc(x.no)}${x.vol?'/'+esc(x.vol):''}</td><td>${esc(x.buyer)}</td><td class="m">${esc(x.taxid)}</td><td class="m">${x.branch?'':'/'}</td><td class="m">${esc(x.branch)}</td><td class="n">${fm(x.base)}</td><td class="n">${fm(x.vat)}<span class="noprint"> ${x.manual?`<a href="#" data-edit="${i}" data-m="s" style="font-size:11px">แก้</a>`:`<a href="#" data-open="${i}" data-m="s" style="font-size:11px">เปิด</a>`} <a href="#" data-del="${i}" data-m="s" style="font-size:11px;color:#d00">ลบ</a></span></td></tr>`).join(''),
   sl.reduce((a,x)=>a+x.base,0),sl.reduce((a,x)=>a+x.vat,0),'ผู้ซื้อสินค้า/ผู้รับบริการ');
- const bm=$('bm').value,bl=inM(D.buys,bm);
- $('bOut').innerHTML=repHtml('รายงานภาษีซื้อ',bm,bl,bl.map((x,i)=>`<tr><td class="m">${i+1}</td><td class="m">${th2(x.date)}</td><td class="m">${esc(x.no)}</td><td>${esc(x.seller)}</td><td class="m">${esc(x.taxid)}</td><td class="m">${x.branch?'':'/'}</td><td class="m">${esc(x.branch)}</td><td class="n">${fm(x.base)}</td><td class="n">${fm(x.vat)}<span class="noprint"> <a href="#" data-del="${x.id}" data-m="b" style="font-size:11px;color:#d00">ลบ</a></span></td></tr>`).join(''),
+ const bm=$('bm').value,bl=inM(D.buys,bm,taxM);
+ $('bOut').innerHTML=repHtml('รายงานภาษีซื้อ',bm,bl,bl.map((x,i)=>`<tr><td class="m">${i+1}</td><td class="m">${th2(x.date)}${x.tm&&x.tm!==monthOf(x.date)?'<br><span class="sm">(ตกค้าง)</span>':''}</td><td class="m">${esc(x.no)}</td><td>${esc(x.seller)}</td><td class="m">${esc(x.taxid)}</td><td class="m">${x.branch?'':'/'}</td><td class="m">${esc(x.branch)}</td><td class="n">${fm(x.base)}</td><td class="n">${fm(x.vat)}<span class="noprint"> <a href="#" data-mv="${x.id}" data-m="b" style="font-size:11px">ย้ายเดือน</a> <a href="#" data-del="${x.id}" data-m="b" style="font-size:11px;color:#d00">ลบ</a></span></td></tr>`).join(''),
   bl.reduce((a,x)=>a+x.base,0),bl.reduce((a,x)=>a+x.vat,0),'ผู้ขายสินค้า/ผู้ให้บริการ')
  +`<p class="noprint" style="margin-top:14px"><b>สรุปเดือนนี้ (ภ.พ.30):</b> ภาษีขาย ${fm(D.sales.filter(x=>!bm||monthOf(x.date)===bm).reduce((a,x)=>a+x.vat,0))} − ภาษีซื้อ ${fm(bl.reduce((a,x)=>a+x.vat,0))} = <b>${fm(D.sales.filter(x=>!bm||monthOf(x.date)===bm).reduce((a,x)=>a+x.vat,0)-bl.reduce((a,x)=>a+x.vat,0))}</b> บาท (บวก = ต้องชำระ, ลบ = เครดิตภาษี)</p>`}
 document.addEventListener('click',e=>{const d=e.target.dataset;if(!d.m)return;e.preventDefault();
  if(d.m==='s'){const x=inM(D.sales,$('sm').value)[d.open??d.edit??d.del];if(!x)return;if(d.edit!=null){fillManual(x);return}
   if(d.open!=null){setInv(x);show('inv')}else if(confirm('ลบใบกำกับภาษีเลขที่ '+x.no+' ออกจากรายงาน?')){D.sales=D.sales.filter(y=>y!==x);persist();drawReports()}}
+ else if(d.mv!=null){const x=D.buys.find(y=>String(y.id)===d.mv);if(!x)return;
+  const v=prompt('ขอเครดิตในเดือนภาษีอะไร (พิมพ์แบบ ปี ค.ศ.-เดือน เช่น 2026-11)\nเว้นว่าง = ใช้เดือนเดียวกับวันที่ใบกำกับ',x.tm||monthOf(x.date));
+  if(v===null)return;const t=v.trim();
+  if(t&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(t)){toast('รูปแบบเดือนไม่ถูกต้อง');return}
+  if(t){const diff=(+t.slice(0,4)-+x.date.slice(0,4))*12+(+t.slice(5)-+x.date.slice(5,7));
+   if(diff<0){toast('เดือนที่ขอเครดิตต้องไม่ก่อนเดือนที่ออกใบกำกับ');return}
+   if(diff>6&&!confirm('เกิน 6 เดือนนับจากเดือนที่ออกใบกำกับ อาจขอเครดิตไม่ได้ ต้องการทำต่อหรือไม่?'))return}
+  x.tm=(t&&t!==monthOf(x.date))?t:'';persist();drawReports();toast('ย้ายเดือนแล้ว')}
  else if(confirm('ลบรายการนี้?')){D.buys=D.buys.filter(y=>String(y.id)!==d.del);persist();drawReports()}});
 $('sm').oninput=$('bm').oninput=drawReports;
 
@@ -296,14 +306,21 @@ $('mAdd').onclick=()=>{
  persist();$('sm').value=monthOf(date);drawReports();mClear();$('mno').value=nextNo(no);$('mvol').value=vol;toast('เพิ่มลงรายงานภาษีขายแล้ว')};
 $('bv').addEventListener('input',()=>{$('bx').value=$('bv').value?r2($('bv').value*0.07):''});
 $('bAdd').onclick=()=>{
- const base=+$('bv').value;if(!$('bn').value.trim()||!$('bd').value||!base){toast('กรอกวันที่ เลขที่ และมูลค่าให้ครบ');return}
- D.buys.push({id:Date.now(),date:$('bd').value,no:$('bn').value.trim(),seller:$('bs').value,taxid:$('bt').value,branch:$('bb').value,base:r2(base),vat:r2(+$('bx').value||0)});
- persist();['bn','bs','bt','bb','bv','bx'].forEach(k=>$(k).value='');drawReports();toast('เพิ่มลงรายงานภาษีซื้อแล้ว')};
+ const base=+$('bv').value,date=$('bd').value;
+ if(!$('bn').value.trim()||!date||!base){toast('กรอกวันที่ เลขที่ และมูลค่าให้ครบ');return}
+ let tm=$('bk').value;
+ if(tm===monthOf(date))tm='';
+ if(tm){const diff=(+tm.slice(0,4)-+date.slice(0,4))*12+(+tm.slice(5)-+date.slice(5,7));
+  if(diff<0){toast('เดือนที่ขอเครดิตต้องไม่ก่อนเดือนที่ออกใบกำกับ');return}
+  if(diff>6&&!confirm('เกิน 6 เดือนนับจากเดือนที่ออกใบกำกับ อาจขอเครดิตไม่ได้ ต้องการเพิ่มต่อหรือไม่?'))return}
+ D.buys.push({id:Date.now(),date,tm,no:$('bn').value.trim(),seller:$('bs').value,taxid:$('bt').value,branch:$('bb').value,base:r2(base),vat:r2(+$('bx').value||0)});
+ persist();['bn','bs','bt','bb','bv','bx','bk'].forEach(k=>$(k).value='');
+ if(tm)$('bm').value=tm;drawReports();toast(tm?'เพิ่มเป็นรายการตกค้างแล้ว':'เพิ่มลงรายงานภาษีซื้อแล้ว')};
 
 function csv(name,head,rows){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=name;a.click()}
 $('sCsv').onclick=()=>{const m=$('sm').value;csv(`รายงานภาษีขาย${m||'ทั้งหมด'}.csv`,['ลำดับ','วันที่','เลขที่/เล่มที่','ผู้ซื้อ','เลขผู้เสียภาษี','สาขา','มูลค่า','VAT'],inM(D.sales,m).map((x,i)=>[i+1,th(x.date),x.no+(x.vol?'/'+x.vol:''),x.buyer,x.taxid,x.branch||'สนญ.',x.base,x.vat]))};
-$('bCsv').onclick=()=>{const m=$('bm').value;csv(`รายงานภาษีซื้อ${m||'ทั้งหมด'}.csv`,['ลำดับ','วันที่','เลขที่','ผู้ขาย','เลขผู้เสียภาษี','สาขา','มูลค่า','VAT'],inM(D.buys,m).map((x,i)=>[i+1,th(x.date),x.no,x.seller,x.taxid,x.branch||'สนญ.',x.base,x.vat]))};
+$('bCsv').onclick=()=>{const m=$('bm').value;csv(`รายงานภาษีซื้อ${m||'ทั้งหมด'}.csv`,['ลำดับ','วันที่','เลขที่','ผู้ขาย','เลขผู้เสียภาษี','สาขา','มูลค่า','VAT','หมายเหตุ'],inM(D.buys,m,taxM).map((x,i)=>[i+1,th(x.date),x.no,x.seller,x.taxid,x.branch||'สนญ.',x.base,x.vat,x.tm&&x.tm!==monthOf(x.date)?'ตกค้างจากเดือน '+MN[+monthOf(x.date).slice(5)-1]:'']))};
 
 function loadSet(){const s=D.seller;$('sn').value=s.name;$('sg').value=s.tag||'';$('sa').value=s.addr;$('st').value=s.taxid;$('sb').value=s.branch;$('sp').value=s.tel}
 $('saveSet').onclick=()=>{D.seller={name:$('sn').value,tag:$('sg').value,addr:$('sa').value,taxid:$('st').value,branch:$('sb').value,tel:$('sp').value};persist();drawDoc();drawReports();drawQ();drawHome();toast('บันทึกการตั้งค่าแล้ว')};
