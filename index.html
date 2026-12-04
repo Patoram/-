@@ -155,7 +155,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=month]::-webkit-c
   <div class="r2"><div><label>วันที่</label><input id="bd" type="date"></div><div><label>เลขที่ใบกำกับภาษี</label><input id="bn"></div></div>
   <div class="r2"><div><label>ชื่อผู้ขาย</label><input id="bs"></div><div><label>เลขผู้เสียภาษีผู้ขาย</label><input id="bt" maxlength="13" inputmode="numeric"></div></div>
   <div class="r3"><div><label>สาขา (ว่าง = สนญ.)</label><input id="bb"></div><div><label>มูลค่าก่อน VAT</label><input id="bv" type="number" step="any"></div><div><label>VAT (แก้ได้)</label><input id="bx" type="number" step="any"></div></div>
-  <div class="r2"><div><label>ขอเครดิตในเดือนภาษี (ว่าง = เดือนเดียวกับวันที่ใบกำกับ)</label><input id="bk" type="month"></div></div>
+  <div class="r2"><div><label>ขอเครดิตในเดือนภาษี (ว่าง = เดือนเดียวกับวันที่ใบกำกับ)</label><input id="bk" type="month"></div><div><label>เลือกผู้ขายที่เคยกรอกแล้ว (ระบบเติมชื่อ เลขภาษี สาขาให้)</label><select id="bpick"></select></div></div>
   <div class="row"><button class="btn" id="bAdd">เพิ่มลงรายงานภาษีซื้อ</button></div>
  </div>
  <div class="bar noprint"><div><label>เดือนภาษี</label><input type="month" id="bm"></div><button class="btn" id="bCsv">ส่งออก Excel (CSV)</button><button class="btn o" onclick="window.print()">พิมพ์ / PDF</button></div>
@@ -271,6 +271,7 @@ function repHtml(title,m,list,rows,sumB,sumV,party){
  ${rows}${'<!--pad-->'.repeat(0)}${blank.repeat(pad)}
  <tr><td colspan="3" style="border-right:0"></td><td class="b" style="border-left:0">รวม</td><td></td><td></td><td></td><td class="n">${fm(sumB)}</td><td class="n">${fm(sumV)}</td></tr></table>`}
 function drawReports(){
+ drawPick();
  const sm=$('sm').value,sl=inM(D.sales,sm);
  $('sOut').innerHTML=repHtml('รายงานภาษีขาย',sm,sl,sl.map((x,i)=>`<tr><td class="m">${i+1}</td><td class="m">${th2(x.date)}</td><td class="m">${esc(x.no)}${x.vol?'/'+esc(x.vol):''}</td><td>${esc(x.buyer)}</td><td class="m">${esc(x.taxid)}</td><td class="m">${x.branch?'':'/'}</td><td class="m">${esc(x.branch)}</td><td class="n">${fm(x.base)}</td><td class="n">${fm(x.vat)}<span class="noprint"> ${x.manual?`<a href="#" data-edit="${i}" data-m="s" style="font-size:11px">แก้</a>`:`<a href="#" data-open="${i}" data-m="s" style="font-size:11px">เปิด</a>`} <a href="#" data-del="${i}" data-m="s" style="font-size:11px;color:#d00">ลบ</a></span></td></tr>`).join(''),
   sl.reduce((a,x)=>a+x.base,0),sl.reduce((a,x)=>a+x.vat,0),'ผู้ซื้อสินค้า/ผู้รับบริการ');
@@ -304,6 +305,13 @@ $('mAdd').onclick=()=>{
  const rec={vol,no,date,copy:'',buyer:$('mbuy').value,addr:'',taxid:$('mtax').value,branch:$('mbr').value,po:'',terms:'',site:'',items:[],disc:0,rate:7,incl:false,sum:r2(base),base:r2(base),vat,total:r2(base+vat),manual:true};
  const i=D.sales.findIndex(x=>x.no===no&&x.vol===vol);if(i>=0)D.sales[i]=rec;else D.sales.push(rec);
  persist();$('sm').value=monthOf(date);drawReports();mClear();$('mno').value=nextNo(no);$('mvol').value=vol;toast('เพิ่มลงรายงานภาษีขายแล้ว')};
+let pickList=[];
+function drawPick(){
+ const seen=new Map();
+ D.buys.forEach(x=>{if(!x.seller&&!x.taxid)return;const k=[x.taxid||'',(x.seller||'').trim(),(x.branch||'').trim()].join('|');seen.set(k,{seller:x.seller||'',taxid:x.taxid||'',branch:x.branch||''})});
+ pickList=[...seen.values()].sort((a,b)=>a.seller.localeCompare(b.seller,'th'));
+ $('bpick').innerHTML='<option value="">'+(pickList.length?'— เลือกผู้ขายเดิม —':'(ยังไม่มีผู้ขายที่บันทึกไว้)')+'</option>'+pickList.map((p,i)=>`<option value="${i}">${esc(p.seller)}${p.branch?' (สาขา '+esc(p.branch)+')':''}${p.taxid?' · '+esc(p.taxid):''}</option>`).join('')}
+$('bpick').onchange=()=>{const p=pickList[$('bpick').value];if(!p)return;$('bs').value=p.seller;$('bt').value=p.taxid;$('bb').value=p.branch;$('bv').focus()};
 $('bv').addEventListener('input',()=>{$('bx').value=$('bv').value?r2($('bv').value*0.07):''});
 $('bAdd').onclick=()=>{
  const base=+$('bv').value,date=$('bd').value;
